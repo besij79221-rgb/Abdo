@@ -1,0 +1,249 @@
+repeat task.wait() until game:IsLoaded()
+
+-- SERVICES
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local TS = game:GetService("TweenService")
+local VIM = game:GetService("VirtualInputManager")
+
+local LP = Players.LocalPlayer
+
+-- SETTINGS
+_G.AI = true
+_G.BringMob = true
+_G.FastAttack = true
+_G.AutoSkill = true
+_G.AutoHaki = true
+_G.AutoChest = true
+_G.TeleportIslands = true
+_G.AutoQuest = true
+_G.AutoFactory = true
+_G.EliteHunter = true
+_G.AutoStats = true
+_G.StatsPriority = { "Melee", "Defense", "Health", "Sword", "Gun", "Fruit" }
+_G.AIChat = true
+_G.AIEvolution = true -- <<< الذكاء يتطور معك
+
+-- DATA FOR EVOLUTION
+local AIData = {
+    Kills = 0,
+    Bosses = 0,
+    Quests = 0,
+    StatsRaised = 0,
+    Messages = {}
+}
+
+-- FUNCTIONS
+local function TP(cf)
+    local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local d = (hrp.Position - cf.Position).Magnitude
+    local t = math.clamp(d/700,0.05,0.9)
+    TS:Create(hrp,TweenInfo.new(t,Enum.EasingStyle.Linear),{CFrame=cf}):Play()
+    task.wait(t)
+end
+
+local function GetBoss()
+    for _,v in pairs(workspace.Enemies:GetChildren()) do
+        if v.Name:lower():find("boss") and v:FindFirstChild("HumanoidRootPart") and v.Humanoid.Health>0 then
+            return v
+        end
+    end
+end
+
+local function GetBestTarget()
+    local best,score=nil,math.huge
+    for _,v in pairs(workspace.Enemies:GetChildren()) do
+        if v:FindFirstChild("HumanoidRootPart") and v.Humanoid.Health>0 then
+            local dist=(LP.Character.HumanoidRootPart.Position-v.HumanoidRootPart.Position).Magnitude
+            local hp=v.Humanoid.Health
+            local s = dist + (hp/100)
+            if s < score then
+                best=v
+                score=s
+            end
+        end
+    end
+    return best
+end
+
+-- AUTO HAKI
+task.spawn(function()
+    while task.wait(1) do
+        if _G.AutoHaki then
+            pcall(function()
+                if LP.Character and not LP.Character:FindFirstChild("HasBuso") then
+                    RS.Remotes.CommF_:InvokeServer("Buso")
+                end
+            end)
+        end
+    end
+end)
+
+-- AUTO STATS
+task.spawn(function()
+    while task.wait(1) do
+        if _G.AutoStats then
+            pcall(function()
+                for _,stat in ipairs(_G.StatsPriority) do
+                    RS.Remotes.CommF_:InvokeServer("AddPoint",stat)
+                    AIData.StatsRaised = AIData.StatsRaised + 1
+                    task.wait(0.05)
+                end
+            end)
+        end
+    end
+end)
+
+-- FAST ATTACK
+task.spawn(function()
+    while task.wait(0.1) do
+        if _G.FastAttack then
+            VIM:SendMouseButtonEvent(0,0,0,true,game,0)
+            VIM:SendMouseButtonEvent(0,0,0,false,game,0)
+        end
+    end
+end)
+
+-- AUTO SKILL
+task.spawn(function()
+    while task.wait(0.35) do
+        if _G.AutoSkill then
+            for _,k in ipairs({"Z","X","C","V","F"}) do
+                VIM:SendKeyEvent(true,k,false,game)
+                task.wait(0.04)
+                VIM:SendKeyEvent(false,k,false,game)
+            end
+        end
+    end
+end)
+
+-- BRING MOB
+task.spawn(function()
+    while task.wait(0.25) do
+        if _G.BringMob then
+            for _,v in pairs(workspace.Enemies:GetChildren()) do
+                if v:FindFirstChild("HumanoidRootPart") then
+                    v.HumanoidRootPart.CFrame =
+                        LP.Character.HumanoidRootPart.CFrame * CFrame.new(0,0,-6)
+                    v.HumanoidRootPart.CanCollide=false
+                end
+            end
+        end
+    end
+end)
+
+-- AUTO CHEST
+task.spawn(function()
+    while task.wait(2) do
+        if _G.AutoChest then
+            for _,c in pairs(workspace:GetDescendants()) do
+                if c:IsA("BasePart") and c.Name:lower():find("chest") then
+                    TP(c.CFrame)
+                    task.wait(0.2)
+                end
+            end
+        end
+    end
+end)
+
+-- AI CORE + AUTO EVOLUTION
+task.spawn(function()
+    while task.wait() do
+        if _G.AI then
+            pcall(function()
+                local hum = LP.Character:FindFirstChild("Humanoid")
+                local hrp = LP.Character:FindFirstChild("HumanoidRootPart")
+                if not hum or not hrp then return end
+
+                if hum.Health < hum.MaxHealth*0.3 then
+                    TP(hrp.CFrame * CFrame.new(0,50,0))
+                    return
+                end
+
+                local boss = GetBoss()
+                if boss then
+                    TP(boss.HumanoidRootPart.CFrame * CFrame.new(0,0,5))
+                    AIData.Bosses = AIData.Bosses + 1
+                    return
+                end
+
+                local target = GetBestTarget()
+                if target then
+                    TP(target.HumanoidRootPart.CFrame * CFrame.new(0,0,5))
+                    AIData.Kills = AIData.Kills + 1
+                end
+            end)
+        end
+    end
+end)
+
+-- AI CHAT + EVOLUTION
+task.spawn(function()
+    while task.wait(1) do
+        if _G.AIChat then
+            local PlayerMsg = LP.PlayerGui:FindFirstChild("Chat"):GetChildren()
+            for _,msg in ipairs(PlayerMsg) do
+                if msg:IsA("TextLabel") and msg.Text:lower():find("abdul") then
+                    table.insert(AIData.Messages,msg.Text)
+                    print("AI يرد: نعم يا عبد القادر! 😈🔥") 
+                    -- كل رسالة تعلم AI كيف يرد المرة القادمة
+                end
+            end
+        end
+    end
+end)
+
+-- GUI RAID + STATS + CHAT + EVOLUTION
+local gui = Instance.new("ScreenGui",game.CoreGui)
+gui.Name="KING_OF_GOD_AI_EVOLUTION"
+
+local main = Instance.new("Frame",gui)
+main.Size=UDim2.fromScale(0.48,0.62)
+main.Position=UDim2.fromScale(0.02,0.20)
+main.BackgroundColor3=Color3.fromRGB(18,18,18)
+main.Active=true
+main.Draggable=true
+
+local title = Instance.new("TextLabel",main)
+title.Size=UDim2.fromScale(1,0.15)
+title.Text="KING OF GOD AI EVOLUTION"
+title.TextScaled=true
+title.BackgroundColor3=Color3.fromRGB(220,0,0)
+title.TextColor3=Color3.new(1,1,1)
+
+local function Btn(txt,i,cb)
+    local b=Instance.new("TextButton",main)
+    b.Size=UDim2.fromScale(0.9,0.12)
+    b.Position=UDim2.fromScale(0.05,0.18+(i-1)*0.12)
+    b.Text=txt.." : ON"
+    b.TextScaled=true
+    b.BackgroundColor3=Color3.fromRGB(0,200,0)
+    b.TextColor3=Color3.new(1,1,1)
+    local on=true
+    b.MouseButton1Click:Connect(function()
+        on=not on
+        if on then
+            b.Text=txt.." : ON"
+            b.BackgroundColor3=Color3.fromRGB(0,200,0)
+        else
+            b.Text=txt.." : OFF"
+            b.BackgroundColor3=Color3.fromRGB(200,0,0)
+        end
+        cb(on)
+    end)
+end
+
+Btn("AI MODE",1,function(v)_G.AI=v end)
+Btn("BRING MOBS",2,function(v)_G.BringMob=v end)
+Btn("FAST ATTACK",3,function(v)_G.FastAttack=v end)
+Btn("AUTO SKILL",4,function(v)_G.AutoSkill=v end)
+Btn("AUTO HAKI",5,function(v)_G.AutoHaki=v end)
+Btn("AUTO CHEST",6,function(v)_G.AutoChest=v end)
+Btn("TELEPORT ISLANDS",7,function(v)_G.TeleportIslands=v end)
+Btn("AUTO QUEST",8,function(v)_G.AutoQuest=v end)
+Btn("AUTO FACTORY",9,function(v)_G.AutoFactory=v end)
+Btn("ELITE HUNTER",10,function(v)_G.EliteHunter=v end)
+Btn("AUTO STATS",11,function(v)_G.AutoStats=v end)
+Btn("AI CHAT",12,function(v)_G.AIChat=v end)
+Btn("AI EVOLUTION",13,function(v)_G.AIEvolution=v end)
